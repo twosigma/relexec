@@ -109,6 +109,40 @@ class RelexecTests:
             f'{self.tmp}/interp {self.tmp}/script\n'
         )
 
+    def test_interpreter_with_space_in_shebang(self):
+        """A shebang with arguments after the interpreter is refused.
+
+        Linux passes "interp -x" as a single argument while other systems
+        split it, so relexec errors out rather than picking one meaning.
+        """
+        script = self.write_script(
+            'script_with_space',
+            f"#!{self.relexec} interp -x\n"
+        )
+        try:
+            result = subprocess.run(
+                [script, 'arg'],
+                capture_output=True,
+                text=True,
+            )
+        finally:
+            script.unlink()
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, '')
+        self.assertIn('must not contain spaces', result.stderr)
+
+    def test_interpreter_with_whitespace_arg(self):
+        """Spaces or tabs in the interpreter argument are refused."""
+        for interp in ('interp -x', 'interp\t-x'):
+            with self.subTest(interp=interp):
+                result = subprocess.run(
+                    [self.relexec, interp, self.script],
+                    capture_output=True,
+                    text=True,
+                )
+                self.assertEqual(result.returncode, 2)
+                self.assertEqual(result.stdout, '')
+
     def test_exec_failure(self):
         """If relexec exits with an error if execing the interpreter fails."""
         deactivated = self.tmp / 'interp~'

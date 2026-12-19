@@ -94,6 +94,19 @@ int main(int argc, const char **argv) {
         return 2;
     }
 
+    /* On Linux the kernel passes everything after the interpreter path in
+     * the shebang as a single argument, while other systems split it on
+     * spaces. Refuse to guess, so that we keep the option of parsing
+     * arguments ourselves in future (see issue #4). */
+    if (strpbrk(argv[1], " \t") != NULL) {
+        fprintf(
+            stderr,
+            "relexec: interpreter path must not contain spaces or tabs: '%s'\n",
+            argv[1]
+        );
+        return 2;
+    }
+
     if (strlen(argv[2]) > PATH_MAX) {
         fprintf(stderr, "relexec: path too long\n");
         return 2;
