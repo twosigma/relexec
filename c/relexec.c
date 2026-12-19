@@ -49,6 +49,10 @@ ssize_t joinpath(char *root, const char *rel, size_t rootsize) {
 
 static char _linktarget[PATH_MAX];
 
+/* Give up after this many links, as the kernel does (MAXSYMLINKS on Linux),
+ * so that a symlink loop is reported instead of spinning forever. */
+#define MAX_LINK_HOPS 40
+
 
 /* Follow symlinks until we find a real file or another error occurs.
  *
@@ -58,11 +62,16 @@ static char _linktarget[PATH_MAX];
 const char *follow_link(const char *link) {
     ssize_t res_len;
     char linkbuf[PATH_MAX];
+    int hops = 0;
     strcpy(_linktarget, link);
 
     for (;;) {
         res_len = readlink(_linktarget, linkbuf, PATH_MAX);
         if (res_len != -1) {
+            if (++hops > MAX_LINK_HOPS) {
+                errno = ELOOP;
+                return NULL;
+            }
             linkbuf[res_len] = '\0';
 
             if (linkbuf[0] == '/') {

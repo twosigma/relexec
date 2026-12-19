@@ -137,6 +137,37 @@ class RelexecTests:
                 f'{self.tmp}/interp {other}\n'
             )
 
+    def test_symlink_loop(self):
+        """A loop of symlinks is reported as an error instead of hanging."""
+        with TemporaryDirectory() as dir2:
+            a = Path(dir2) / 'a'
+            b = Path(dir2) / 'b'
+            a.symlink_to(b)
+            b.symlink_to(a)
+            result = subprocess.run(
+                [self.relexec, 'interp', a],
+                capture_output=True,
+                text=True,
+                timeout=10,
+            )
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, '')
+
+    def test_long_symlink_chain(self):
+        """A chain of links shorter than the limit is still followed."""
+        with TemporaryDirectory() as dir2:
+            prev = self.script
+            for i in range(10):
+                link = Path(dir2) / f'link{i}'
+                link.symlink_to(prev)
+                prev = link
+            stdout = subprocess.check_output(
+                [self.relexec, 'interp', prev],
+                text=True,
+                timeout=10,
+            )
+        self.assertEqual(stdout, f'{self.tmp}/interp {prev}\n')
+
 
 class RelexecCTest(RelexecTests, TestCase):
     """Run the test case against the C implementation of relexec."""
