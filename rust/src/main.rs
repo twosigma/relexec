@@ -2,6 +2,7 @@ use std::env;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::{self, Command};
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::process::CommandExt;
 
 
@@ -52,8 +53,22 @@ fn main() {
         }
         _ => {
             argv.next();
+            let relcmd = argv.next().unwrap();
+
+            // On Linux the kernel passes everything after the interpreter
+            // path in the shebang as a single argument, while other systems
+            // split it on spaces. Refuse to guess, so that we keep the option
+            // of parsing arguments ourselves in future (see issue #4).
+            if relcmd.as_bytes().iter().any(|&b| b == b' ' || b == b'\t') {
+                eprintln!(
+                    "relexec: interpreter path must not contain spaces or tabs: '{}'",
+                    Path::new(&relcmd).display()
+                );
+                process::exit(2);
+            }
+
             if let Err(msg) = exec_relative(
-                argv.next().unwrap(),
+                relcmd,
                 argv.next().unwrap(),
                 &argv.collect::<Vec<_>>(),
             ) {
